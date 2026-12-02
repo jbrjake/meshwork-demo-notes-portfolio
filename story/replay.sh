@@ -403,10 +403,19 @@ beat1() {
   patch 1c-cli-contract
   cargo_test causal_order_survives_fast_clock && die "the contract should fail on notesync v0.1.0"
 
+  say "One feature only reads right after the answer: a history view lists a note's changes in order, and the order is what the report shows to be wrong. notes-1 files it and holds it behind the ask."
+  mint HISTORY add "Show a note's changes in the order they happened" --cat cli --seq 60 \
+    --body "@$TEXT/history.md" --verify "run cargo test history_reads_in_causal_order"
+  mw dep add "$HISTORY" --needs "$ASK"
+  mw why "$HISTORY"
+  expect "$ASK"
+
   mw tree "$CASE"
+  say "The ask is out, and the queue leaves out the work that waits on it."
   mw ready
   expect "asks out (1)"
   expect "$ASK"
+  expect_not "$HISTORY"
   mw set "$ASK" --handoff "@$TEXT/handoff.md"
 
   say "The two tests wait on the ask, so main stays green."
@@ -510,6 +519,9 @@ beat3() {
   mw cover "$ASK" --repin
   mw close "$ASK"
   expect "verify exit 0"
+  say "Closing the ask releases the work notes-1 held behind it."
+  mw ready
+  expect "$HISTORY"
 
   say "Under v0.2.0 a timestamp \"can run ahead of any device's clock\", and the day-0 list label reads it. notes-2 reopens that task under the case."
   mw reopen "$LABEL"
