@@ -14,9 +14,11 @@ Each repo's tasks are markdown files under `docs/meshwork/`.
 
 ## The story
 
-A user reports one lost edit: they fixed a typo on their laptop, synced, rewrote the note on their phone during a flight, and after landing the laptop's version won. That message is the only human input. Three agent sessions that never meet take it from there.
+A user reports one lost edit: they fixed a typo on their laptop, synced, rewrote the note on their phone during a flight, and after landing the laptop's version won. They leave the report in the app's checkout, with the change logs from both devices beside it.
 
-1. **notes-1**, in the app, opens a case closed by a test that re-enacts the report from the two devices' change logs. It blames the app's push-before-pull sync and reorders it; meshwork refuses the close, because the re-enactment still fails. The logs show the real cause: the laptop's clock runs five minutes fast, and notesync's last-writer-wins on wall-clock time lets the older typo fix beat the rewrite. That is the library's protocol, so notes-1 files an ask to notesync from its own store, pins the protocol clause it wants changed, and leaves a handoff.
+Three agent sessions that never meet take it from there. Each opens on the same prompt from its repo's maintainer: `continue work, documenting and committing as you go`. The first prompt goes on to say `a user has filed a new bug report:` and where the report is. The report and those prompts are the only human input. Nothing tells the second or third session what the first one found; they read it in the store.
+
+1. **notes-1**, in the app, reads the report its prompt names and the two change logs the report points to, then opens a case closed by a test that re-enacts the report from those logs. It blames the app's push-before-pull sync and reorders it; meshwork refuses the close, because the re-enactment still fails. The logs show the real cause: the laptop's clock runs five minutes fast, and notesync's last-writer-wins on wall-clock time lets the older typo fix beat the rewrite. That is the library's protocol, so notes-1 files an ask to notesync from its own store, pins the protocol clause it wants changed, and leaves a handoff.
 2. **sync-1**, in the library, finds the ask in its queue. It stamps changes with hybrid logical clocks, adds a local `observed_at`, rewrites the protocol clauses, repins the day-0 task built on the conflict clause, and releases v0.2.0.
 3. **notes-2**, back in the app, finds the ask answered and the clause it pinned moved. A portfolio-wide spec audit names a day-0 task built on the old sentence: the list's "edited N minutes ago" label, which now reads "edited in 5 minutes" for an edit made just now. notes-2 moves to v0.2.0, closes the ask, reopens and fixes the label, and closes the case.
 
@@ -30,7 +32,7 @@ cd meshwork-demo-notes-portfolio
 story/replay.sh            # add --pause to step through the sessions
 ```
 
-It needs bash, git, curl, cargo via rustup and the network. It clones the three repos into a temp dir, resets the app and the library to `story/0-day0`, fetches the meshwork release the repos pin, and plays the sessions with local commits only. It takes a couple of minutes, mostly building two small std-only crates, and deletes the temp dir when it ends. It fails loudly if any refusal, red-check, prime line or audit row the story relies on does not appear.
+It needs bash, git, curl, cargo via rustup and the network. It clones the three repos into a temp dir, resets the app and the library to `story/0-day0`, fetches the meshwork release the repos pin, leaves the report and its logs in the app's checkout, and plays the sessions with local commits only. It takes a couple of minutes, mostly building two small std-only crates, and deletes the temp dir when it ends. It fails loudly if any refusal, red-check, prime line or audit row the story relies on does not appear.
 
 `MESHWORK_BIN=/path/to/meshwork story/replay.sh` runs a different meshwork build against the story.
 
@@ -52,6 +54,6 @@ The recorded sessions are in the repos' history:
 - `repos.toml`: the registry. A machine that keeps the checkouts somewhere other than `~/Documents/code/<name>` maps them in a gitignored `repos.local.toml`.
 - `story/replay.sh`: performs the sessions.
 - `story/patches/`: each code change a session makes, against the tree it leaves.
-- `story/text/`: what the sessions write: the report, the case, the ask, the handoffs, the comments.
+- `story/text/`: the prompt each session opens on, the user's report, and what the sessions write: the case, the ask, the handoffs, the comments.
 - `story/fixture-gen/`, `story/fixtures/gate-rewrite/`: the two devices' change logs from the reported flight, generated on notesync v0.1.0.
 - `docs/meshwork/`: this repo's own store, which tracked building the demo.

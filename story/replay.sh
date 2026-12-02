@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Performs the notes story: three staged agent sessions across the demo repos,
-# every command run through the real meshwork binary.
+# every command run through the real meshwork binary. Each session opens on
+# its maintainer's prompt, story/text/prompt-<session>.md. The first names the
+# user's report, which is in the app's tree before that session starts.
 #
 #   story/replay.sh [--from DIR] [--local-sync] [--pause] [--keep]
 #   story/replay.sh --record [--rerecord]
@@ -28,6 +30,8 @@ PF=meshwork-demo-notes-portfolio
 CLI=meshwork-demo-notes-cli
 SYNC=meshwork-demo-notes-sync
 TRAILER="Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
+# Where the user leaves the report and both devices' logs, in the app's tree.
+REPORTS=reports/gate-rewrite
 
 MODE=replay FROM= LOCAL_SYNC= PAUSE= KEEP= RERECORD=
 while [ $# -gt 0 ]; do
@@ -38,7 +42,7 @@ while [ $# -gt 0 ]; do
     --keep) KEEP=1 ;;
     --record) MODE=record ;;
     --rerecord) RERECORD=1 ;;
-    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,/^[^#]/{/^#/p;}' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "replay: unknown option $1" >&2; exit 2 ;;
   esac
   shift
@@ -153,6 +157,8 @@ session() {
   # recording starts each one on a fresh minute and the record reads in order.
   if [ "$MODE" = record ]; then sleep $((61 - 10#$(date +%S))); fi
   banner "Session $1 · $2 · a fresh agent session"
+  say "The maintainer's prompt:"
+  sed 's/^/> /' "$TEXT/prompt-$1.md"
 }
 
 # Applies a story patch with this run's ids in place of its placeholders.
@@ -287,6 +293,14 @@ setup() {
 
   mkdir -p "$TEXT"
   cp "$STORY"/text/*.md "$TEXT/"
+  local name
+  for name in notes-1 sync-1 notes-2; do
+    [ -s "$TEXT/prompt-$name.md" ] || die "session $name has no prompt: story/text/prompt-$name.md"
+  done
+  # The first prompt leads to the report, and the report leads to the logs.
+  grep -qF -- ": $REPORTS/report.md" "$TEXT/prompt-notes-1.md" ||
+    die "the notes-1 prompt does not name $REPORTS/report.md"
+  grep -qF -- "$REPORTS/" "$TEXT/report.md" || die "the report does not say its logs are in $REPORTS/"
 
   if [ "$MODE" = record ]; then
     (cd "$STORY/fixture-gen" && cargo run -q -- ../fixtures/gate-rewrite)
@@ -308,30 +322,42 @@ day0() {
   expect "Search notes by text"
 }
 
+# The user's drop, before any session: the report and both devices' logs, in
+# the app's tree and untracked.
+user_report() {
+  say "Then a user of notes loses an edit. They leave a report in the app's checkout, with the change logs from both of their devices beside it. Nothing is committed, and no session has seen it."
+  mkdir -p "$WORK/$CLI/$REPORTS"
+  cp "$TEXT/report.md" "$STORY"/fixtures/gate-rewrite/*.log "$WORK/$CLI/$REPORTS/"
+}
+
 beat1() {
   session notes-1 "$CLI"
   START=$(date -u +%Y-%m-%dT%H:%MZ)
   say "The session starts the way every session does: the plugin's hook injects prime."
   mw prime
 
-  say "The one human input in the whole story is this message:"
-  sed 's/^/> /' "$TEXT/report.md"
-  mkdir -p reports/gate-rewrite
-  cp "$STORY"/fixtures/gate-rewrite/*.log reports/gate-rewrite/
-  show ls reports/gate-rewrite
-  ls reports/gate-rewrite
+  say "The prompt names a report. notes-1 reads it, and then the logs it points to, before it files anything."
+  show cat "$REPORTS/report.md"
+  cat "$REPORTS/report.md"
+  show ls "$REPORTS"
+  ls "$REPORTS"
+  local device
+  for device in laptop phone; do
+    show cat "$REPORTS/$device-changes.log"
+    cat "$REPORTS/$device-changes.log"
+  done
 
   say "notes-1 writes its notes to files and passes them with @file. It opens a case, closed by a test that re-enacts the report."
   mint CASE add "Stop edits made after a sync losing to older ones" --cat sync --seq 10 \
     --body "@$TEXT/case.md" --verify "run cargo test reported_gate_rewrite_survives"
-  mw attach "$CASE" reports/gate-rewrite/laptop-changes.log
-  mw attach "$CASE" reports/gate-rewrite/phone-changes.log
+  mw attach "$CASE" "$REPORTS/laptop-changes.log"
+  mw attach "$CASE" "$REPORTS/phone-changes.log"
 
   say "The test replays both logs on fresh device folders, each clock reading what its log recorded, syncing through the app's own sync wherever a log shows one. It expects the phone's rewrite to survive."
   show mkdir -p tests/notes/fixtures/gate-rewrite
   mkdir -p tests/notes/fixtures/gate-rewrite
-  show cp reports/gate-rewrite/laptop-changes.log reports/gate-rewrite/phone-changes.log tests/notes/fixtures/gate-rewrite/
-  cp reports/gate-rewrite/*.log tests/notes/fixtures/gate-rewrite/
+  show cp "$REPORTS/laptop-changes.log" "$REPORTS/phone-changes.log" tests/notes/fixtures/gate-rewrite/
+  cp "$REPORTS"/*.log tests/notes/fixtures/gate-rewrite/
   patch 1a-cli-reenact
 
   say "start claims the case and red-checks its verify: the test must fail before the fix."
@@ -355,8 +381,8 @@ beat1() {
   git checkout -- src/sync.rs
 
   say "Back to the evidence. The first three columns of the phone's log: device, sequence number, timestamp."
-  show cut -f1-3 reports/gate-rewrite/phone-changes.log
-  cut -f1-3 reports/gate-rewrite/phone-changes.log
+  show cut -f1-3 "$REPORTS/phone-changes.log"
+  cut -f1-3 "$REPORTS/phone-changes.log"
   say "The phone stored the laptop's change 2 before it wrote its own change 1, yet its change carries the lower timestamp."
   mw comment "$CASE" "@$TEXT/diagnosis.md"
 
@@ -544,6 +570,7 @@ EOF
 
 setup
 day0
+user_report
 pause
 beat1
 beat2
