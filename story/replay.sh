@@ -8,8 +8,9 @@
 #   story/replay.sh --record
 #
 # By default it clones the three repos over https into a temp dir, resets the
-# app and the library to day 0, plays the sessions with local commits only,
-# and deletes the temp dir. --from DIR clones the checkouts under DIR instead.
+# app and the library to day 0, commits their license, plays the sessions with
+# local commits only, and deletes the temp dir. --from DIR clones the checkouts
+# under DIR instead.
 # --local-sync builds the app against this run's own notesync instead of the
 # v0.2.0 tag on GitHub. --pause waits for Enter between sessions. --keep
 # leaves the temp dir behind.
@@ -295,6 +296,20 @@ setup() {
   RECORDED_AT=$(date -u +%Y-%m-%dT%H:%MZ)
 }
 
+# Day 0 was tagged before the app or the library carried a license, so every
+# run commits it on top of day 0, before any session: the story plays on
+# licensed trees, in every mode. No session made this commit, so it carries
+# no Staged-session trailer.
+license() {
+  local pair repo
+  for pair in "$CLI:0a-cli-license" "$SYNC:0b-sync-license"; do
+    repo=$WORK/${pair%%:*}
+    git -C "$repo" apply --index "$STORY/patches/${pair##*:}.patch" ||
+      die "the license patch does not apply to day 0 in ${pair%%:*}"
+    git -C "$repo" commit -q -m "chore(license): license under MIT" -m "$TRAILER"
+  done
+}
+
 # ---- the story ------------------------------------------------------------
 
 day0() {
@@ -553,6 +568,7 @@ EOF
 }
 
 setup
+license
 day0
 user_report
 pause

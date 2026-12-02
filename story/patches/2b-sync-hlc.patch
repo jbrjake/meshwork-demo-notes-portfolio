@@ -17,7 +17,7 @@ index 9a701d8..8068135 100644
  
  The first release.
 diff --git a/Cargo.toml b/Cargo.toml
-index 7579f3f..6ad14af 100644
+index e270ffb..c2b22c3 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
 @@ -1,6 +1,6 @@
@@ -27,7 +27,7 @@ index 7579f3f..6ad14af 100644
 +version = "0.2.0"
  edition = "2021"
  description = "Document replication for apps that sync documents between devices."
- publish = false
+ license = "MIT"
 diff --git a/README.md b/README.md
 index 14f5d8b..d2979ea 100644
 --- a/README.md

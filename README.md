@@ -32,7 +32,7 @@ cd meshwork-demo-notes-portfolio
 story/replay.sh            # add --pause to step through the sessions
 ```
 
-It needs bash, git, curl, cargo via rustup and the network. It clones the three repos into a temp dir, resets the app and the library to `story/0-day0`, fetches the meshwork release the repos pin, leaves the report and its logs in the app's checkout, and plays the sessions with local commits only. It takes a couple of minutes, mostly building two small std-only crates, and deletes the temp dir when it ends. It fails loudly if any refusal, red-check, prime line or audit row the story relies on does not appear.
+It needs bash, git, curl, cargo via rustup and the network. It clones the three repos into a temp dir, resets the app and the library to `story/0-day0`, commits the MIT license each gained after that tag, fetches the meshwork release the repos pin, leaves the report and its logs in the app's checkout, and plays the sessions with local commits only. It takes a couple of minutes, mostly building two small std-only crates, and deletes the temp dir when it ends. It fails loudly if any refusal, red-check, prime line or audit row the story relies on does not appear.
 
 `MESHWORK_BIN=/path/to/meshwork story/replay.sh` runs a different meshwork build against the story.
 
@@ -53,7 +53,7 @@ The recorded sessions are in the repos' history:
 
 - `repos.toml`: the registry. A machine that keeps the checkouts somewhere other than `~/Documents/code/<name>` maps them in a gitignored `repos.local.toml`.
 - `story/replay.sh`: performs the sessions.
-- `story/patches/`: each code change a session makes, against the tree it leaves.
+- `story/patches/`: the license the replay commits on top of day 0, then each code change a session makes, against the tree it leaves.
 - `story/text/`: the prompt each session opens on, the user's report, and what the sessions write: the case, the ask, the handoffs, the comments.
 - `story/fixture-gen/`, `story/fixtures/gate-rewrite/`: the two devices' change logs from the reported flight, generated on notesync v0.1.0.
 - `docs/meshwork/`: this repo's own store, which tracked building the demo.
