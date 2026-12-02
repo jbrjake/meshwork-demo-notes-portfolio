@@ -5,7 +5,7 @@
 # user's report, which is in the app's tree before that session starts.
 #
 #   story/replay.sh [--from DIR] [--local-sync] [--pause] [--keep]
-#   story/replay.sh --record [--rerecord]
+#   story/replay.sh --record
 #
 # By default it clones the three repos over https into a temp dir, resets the
 # app and the library to day 0, plays the sessions with local commits only,
@@ -16,8 +16,8 @@
 #
 # --record plays the sessions on the real repos and pushes each one: it
 # regenerates the fixture, commits and tags as the sessions go, and writes
-# story/recording.md. --rerecord first resets the app and the library to
-# story/0-day0 on GitHub, force-pushing over an earlier recording.
+# story/recording.md. It runs only while the app and the library sit at
+# story/0-day0 on GitHub, and it never rewrites or deletes a remote ref.
 #
 # MESHWORK_BIN runs a candidate meshwork build instead of the release the
 # repos pin. Needs bash, git, curl, cargo via rustup, and the network.
@@ -33,7 +33,7 @@ TRAILER="Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 # Where the user leaves the report and both devices' logs, in the app's tree.
 REPORTS=reports/gate-rewrite
 
-MODE=replay FROM= LOCAL_SYNC= PAUSE= KEEP= RERECORD=
+MODE=replay FROM= LOCAL_SYNC= PAUSE= KEEP=
 while [ $# -gt 0 ]; do
   case $1 in
     --from) FROM=$(cd "$2" && pwd); shift ;;
@@ -41,7 +41,6 @@ while [ $# -gt 0 ]; do
     --pause) PAUSE=1 ;;
     --keep) KEEP=1 ;;
     --record) MODE=record ;;
-    --rerecord) RERECORD=1 ;;
     -h|--help) sed -n '2,/^[^#]/{/^#/p;}' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "replay: unknown option $1" >&2; exit 2 ;;
   esac
@@ -212,11 +211,7 @@ lint_clean() {
 push() {
   [ "$MODE" = record ] || return 0
   local repo=$1; shift
-  if [ -n "$RERECORD" ]; then
-    git -C "$WORK/$repo" push -q --force origin main "$@"
-  else
-    git -C "$WORK/$repo" push -q origin main "$@"
-  fi
+  git -C "$WORK/$repo" push -q origin main "$@"
   echo "(pushed $repo: main $*)"
 }
 
@@ -247,19 +242,9 @@ check_recordable() {
     day0=$(remote_sha "$repo" 'refs/tags/story/0-day0^{}')
     main=$(remote_sha "$repo" refs/heads/main)
     if [ "$main" != "$day0" ] || [ -n "$(git ls-remote --tags "$GH/$repo.git" 'story/[123]-*' v0.2.0)" ]; then
-      [ -n "$RERECORD" ] || die "$repo is already past day 0 on GitHub; --rerecord resets it"
+      die "$repo is already past day 0 on GitHub; --record plays only onto a repo at story/0-day0"
     fi
   done
-}
-
-reset_remote() {
-  local repo=$1 day0 ref
-  day0=$(git -C "$WORK/$repo" rev-parse 'story/0-day0^{commit}')
-  git -C "$WORK/$repo" push -q --force origin "$day0:refs/heads/main"
-  for ref in $(git -C "$WORK/$repo" tag -l 'story/*' v0.2.0); do
-    [ "$ref" = story/0-day0 ] || git -C "$WORK/$repo" push -q origin ":refs/tags/$ref"
-  done
-  echo "(reset $repo on GitHub to story/0-day0)"
 }
 
 setup() {
@@ -270,7 +255,6 @@ setup() {
     git clone -q "$src" "$WORK/$repo" || die "could not clone $src"
   done
   for repo in "$CLI" "$SYNC"; do
-    [ "$MODE" = record ] && [ -n "$RERECORD" ] && reset_remote "$repo"
     git -C "$WORK/$repo" checkout -q -B main story/0-day0
     for ref in $(git -C "$WORK/$repo" tag -l 'story/*' v0.2.0); do
       [ "$ref" = story/0-day0 ] || git -C "$WORK/$repo" tag -d "$ref" >/dev/null
