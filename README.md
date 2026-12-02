@@ -6,7 +6,7 @@
 
 | Repo | What it is | Task ids |
 |---|---|---|
-| [meshwork-demo-notes-cli](https://github.com/jbrjake/meshwork-demo-notes-cli) | `notes`, a command-line notes app that syncs between device folders | `nt-…` |
+| [meshwork-demo-notes-cli](https://github.com/jbrjake/meshwork-demo-notes-cli) | `notes`, a notes app that syncs between a user's devices | `nt-…` |
 | [meshwork-demo-notes-sync](https://github.com/jbrjake/meshwork-demo-notes-sync) | notesync, the document replication library the app syncs through | `sy-…` |
 | meshwork-demo-notes-portfolio (this repo) | `repos.toml`, the registry that lets tasks in one repo need, ask and pin specs in another; and the story | `pf-…` |
 

@@ -120,6 +120,15 @@ mw_refused() {
   printf '(exit %s: refused, as it should be)\n' "$rc"
 }
 
+# Runs `close`. It must pass, and on a tree with nothing uncommitted outside
+# the store: a close that prints the uncommitted-tree note passed on work
+# nobody committed, and no session in this story leaves any.
+mw_close() {
+  mw close "$1"
+  expect "verify exit 0"
+  expect_not "closes against an uncommitted tree"
+}
+
 # Runs `add` and stores the minted id in the named variable.
 mint() {
   local var=$1; shift
@@ -314,7 +323,7 @@ license() {
 
 day0() {
   banner "Day 0"
-  say "Three repos track their work with meshwork from their first commit: notes, a command-line notes app; notesync, the replication library it syncs through; and this portfolio, which registers both. Here is what each has on its plate."
+  say "Three repos track their work with meshwork from their first commit: notes, a notes app; notesync, the replication library it syncs through; and this portfolio, which registers both. Here is what each has on its plate."
   cd "$WORK/$CLI"
   mw portfolio ready
   expect "Merge per field so concurrent edits to different fields both survive"
@@ -420,6 +429,8 @@ beat1() {
 
   say "The two tests wait on the ask, so main stays green."
   patch 1d-cli-wait-on-ask
+  say "The report and its logs are the case's evidence. notes-1 commits them as the user filed them, so the session leaves nothing uncommitted behind it."
+  commit "docs(reports): keep the gate-rewrite report and both devices' logs as filed" "" "$REPORTS"
   commit "chore(store): open the gate-rewrite case and ask notesync for causal ordering" "" docs/meshwork
   commit "test(sync): re-enact the reported gate rewrite and pin the causal-order contract" "" tests
   tag story/1-report
@@ -472,8 +483,7 @@ beat2() {
   commit "chore(release): v0.2.0" "" Cargo.toml Cargo.lock CHANGELOG.md
   tag v0.2.0
 
-  mw close "$ANSWER"
-  expect "verify exit 0"
+  mw_close "$ANSWER"
   mw set "$PFM" --handoff "@$TEXT/pfm-handoff.md"
   commit "chore(store): answer notes' causal-ordering ask; repin the conflict task; hand off per-field merge" "" docs/meshwork
   tag story/2-answer
@@ -517,8 +527,7 @@ beat3() {
   commit "fix(deps): move to notesync v0.2.0 so an edit beats the changes it had seen" "" \
     Cargo.toml Cargo.lock tests/notes/contract.rs tests/notes/report.rs
   mw cover "$ASK" --repin
-  mw close "$ASK"
-  expect "verify exit 0"
+  mw_close "$ASK"
   say "Closing the ask releases the work notes-1 held behind it."
   mw ready
   expect "$HISTORY"
@@ -535,12 +544,10 @@ beat3() {
   patch 3c-cli-label-observed
   commit "fix(list): show edit times from when this device stored the change" "" src tests/notes/label.rs
   mw cover "$LABEL" --repin
-  mw close "$LABEL"
-  expect "verify exit 0"
+  mw_close "$LABEL"
 
-  say "With the ask answered and the label fixed, the re-enactment passes."
-  mw close "$CASE"
-  expect "verify exit 0"
+  say "The ask is answered and the label is fixed, so nothing is open under the case. Its own check is the re-enactment of the report, and on v0.2.0 it passes."
+  mw_close "$CASE"
   mw tree "$CASE"
   commit "chore(store): close the gate-rewrite case" "" docs/meshwork
   tag story/3-resolved
@@ -553,7 +560,7 @@ epilogue() {
   banner "Epilogue · the record"
   cd "$WORK/$CLI"
   local story="(gid LIKE '$CLI#%' OR gid LIKE '$SYNC#%')"
-  say "No session. Every status change since the report, across the app and the library:"
+  say "No session. Every status change since the report, across the app and the library. Stamps are to the minute; within one, rows list by task."
   mw portfolio q "SELECT gid, date, to_status, note FROM log WHERE to_status IS NOT NULL AND date >= '$START' AND $story ORDER BY date, gid, ord"
   say "And what the sessions said, including the smoking gun and its retraction:"
   mw portfolio q "SELECT gid, author, text FROM comments WHERE date >= '$START' AND $story ORDER BY date, gid, ord"
