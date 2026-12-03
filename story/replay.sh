@@ -8,9 +8,9 @@
 #   story/replay.sh --record
 #
 # By default it clones the three repos over https into a temp dir, resets the
-# app and the library to day 0, commits their license, plays the sessions with
-# local commits only, and deletes the temp dir. --from DIR clones the checkouts
-# under DIR instead.
+# app and the library to day 0, commits their license and the app's name,
+# plays the sessions with local commits only, and deletes the temp dir.
+# --from DIR clones the checkouts under DIR instead.
 # --local-sync builds the app against this run's own notesync instead of the
 # v0.2.0 tag on GitHub. --pause waits for Enter between sessions. --keep
 # leaves the temp dir behind.
@@ -28,7 +28,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 STORY=$ROOT/story
 GH=https://github.com/jbrjake
 PF=meshwork-demo-notes-portfolio
-CLI=meshwork-demo-notes-cli
+APP=meshwork-demo-notes-app
 SYNC=meshwork-demo-notes-sync
 TRAILER="Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 # Where the user leaves the report and both devices' logs, in the app's tree.
@@ -248,7 +248,7 @@ check_recordable() {
   [ "$(git -C "$ROOT" rev-parse HEAD)" = "$(git -C "$ROOT" rev-parse origin/main)" ] ||
     die "--record needs $ROOT at origin/main"
   local repo day0 main
-  for repo in "$CLI" "$SYNC"; do
+  for repo in "$APP" "$SYNC"; do
     day0=$(remote_sha "$repo" 'refs/tags/story/0-day0^{}')
     main=$(remote_sha "$repo" refs/heads/main)
     if [ "$main" != "$day0" ] || [ -n "$(git ls-remote --tags "$GH/$repo.git" 'story/[123]-*' v0.2.0)" ]; then
@@ -260,22 +260,22 @@ check_recordable() {
 setup() {
   [ "$MODE" = record ] && check_recordable
   local repo src
-  for repo in "$PF" "$CLI" "$SYNC"; do
+  for repo in "$PF" "$APP" "$SYNC"; do
     if [ -n "$FROM" ]; then src=$FROM/$repo; else src=$GH/$repo.git; fi
     git clone -q "$src" "$WORK/$repo" || die "could not clone $src"
   done
-  for repo in "$CLI" "$SYNC"; do
+  for repo in "$APP" "$SYNC"; do
     git -C "$WORK/$repo" checkout -q -B main story/0-day0
     for ref in $(git -C "$WORK/$repo" tag -l 'story/*' v0.2.0); do
       [ "$ref" = story/0-day0 ] || git -C "$WORK/$repo" tag -d "$ref" >/dev/null
     done
   done
   printf '[paths]\n%s = "%s"\n%s = "%s"\n%s = "%s"\n' \
-    "$PF" "$WORK/$PF" "$CLI" "$WORK/$CLI" "$SYNC" "$WORK/$SYNC" >"$WORK/$PF/repos.local.toml"
+    "$PF" "$WORK/$PF" "$APP" "$WORK/$APP" "$SYNC" "$WORK/$SYNC" >"$WORK/$PF/repos.local.toml"
   export MESHWORK_PORTFOLIO=$WORK/$PF
 
   local ver
-  ver=$(cat "$WORK/$CLI/.meshwork-version")
+  ver=$(cat "$WORK/$APP/.meshwork-version")
   MW=${MESHWORK_BIN:-$HOME/.meshwork/versions/$ver/meshwork}
   if [ -z "${MESHWORK_BIN:-}" ] && [ ! -x "$MW" ]; then fetch_binary "$ver"; fi
   [ -x "$MW" ] || die "no meshwork binary at $MW"
@@ -311,7 +311,7 @@ setup() {
 # no Staged-session trailer.
 license() {
   local pair repo
-  for pair in "$CLI:0a-cli-license" "$SYNC:0b-sync-license"; do
+  for pair in "$APP:0a-app-license" "$SYNC:0b-sync-license"; do
     repo=$WORK/${pair%%:*}
     git -C "$repo" apply --index "$STORY/patches/${pair##*:}.patch" ||
       die "the license patch does not apply to day 0 in ${pair%%:*}"
@@ -319,12 +319,35 @@ license() {
   done
 }
 
+# The story/0-day0 trees name the app for its command line: in its package,
+# its description and README, the category on its backlog, and the library's
+# link to it. Every run commits the app's name on top of day 0, after the
+# license and before any session. No session made these commits either.
+app_name() {
+  git -C "$WORK/$APP" apply --index "$STORY/patches/0c-app-name.patch" ||
+    die "the name patch does not apply to day 0 in $APP"
+  git -C "$WORK/$APP" commit -q \
+    -m "chore(crate): name the package $APP and call notes an app" -m "$TRAILER"
+  git -C "$WORK/$SYNC" apply --index "$STORY/patches/0d-sync-app-link.patch" ||
+    die "the link patch does not apply to day 0 in $SYNC"
+  git -C "$WORK/$SYNC" commit -q -m "docs(readme): link the notes app at $APP" -m "$TRAILER"
+  # The backlog's category is a task-file change, so it rides its own commit.
+  local title id
+  cd "$WORK/$APP"
+  for title in "Export a note as markdown" "Search notes by text"; do
+    id=$(lookup "$title")
+    "$MW" set "$id" --cat app >/dev/null
+  done
+  git add -- docs/meshwork
+  git commit -q -m "chore(store): file the backlog under app" -m "$TRAILER"
+}
+
 # ---- the story ------------------------------------------------------------
 
 day0() {
   banner "Day 0"
   say "Three repos track their work with meshwork from their first commit: notes, a notes app; notesync, the replication library it syncs through; and this portfolio, which registers both. Here is what each has on its plate."
-  cd "$WORK/$CLI"
+  cd "$WORK/$APP"
   mw portfolio ready
   expect "Merge per field so concurrent edits to different fields both survive"
   expect "Search notes by text"
@@ -334,12 +357,12 @@ day0() {
 # the app's tree and untracked.
 user_report() {
   say "Then a user of notes loses an edit. They leave a report in the app's checkout, with the change logs from both of their devices beside it. Nothing is committed, and no session has seen it."
-  mkdir -p "$WORK/$CLI/$REPORTS"
-  cp "$TEXT/report.md" "$STORY"/fixtures/gate-rewrite/*.log "$WORK/$CLI/$REPORTS/"
+  mkdir -p "$WORK/$APP/$REPORTS"
+  cp "$TEXT/report.md" "$STORY"/fixtures/gate-rewrite/*.log "$WORK/$APP/$REPORTS/"
 }
 
 beat1() {
-  session notes-1 "$CLI"
+  session notes-1 "$APP"
   START=$(date -u +%Y-%m-%dT%H:%MZ)
   say "The session starts the way every session does: the plugin's hook injects prime."
   mw prime
@@ -366,7 +389,7 @@ beat1() {
   mkdir -p tests/notes/fixtures/gate-rewrite
   show cp "$REPORTS/laptop-changes.log" "$REPORTS/phone-changes.log" tests/notes/fixtures/gate-rewrite/
   cp "$REPORTS"/*.log tests/notes/fixtures/gate-rewrite/
-  patch 1a-cli-reenact
+  patch 1a-app-reenact
 
   say "start claims the case and red-checks its verify: the test must fail before the fix."
   mw start "$CASE"
@@ -375,7 +398,7 @@ beat1() {
 
   say "The app's sync pushes before it pulls. That looks like the answer."
   mw comment "$CASE" "Smoking gun: notes sync pushes before it pulls, so the laptop's typo fix lands on top of the rewrite. Pulling first."
-  patch 1b-cli-pull-first
+  patch 1b-app-pull-first
   show git diff
   git --no-pager diff
 
@@ -409,11 +432,11 @@ beat1() {
   mw cover "$ASK" "$SYNC#docs/PROTOCOL.md#sp-change-timestamp"
 
   say "A contract test states what the app needs from the library. It fails on v0.1.0."
-  patch 1c-cli-contract
+  patch 1c-app-contract
   cargo_test causal_order_survives_fast_clock && die "the contract should fail on notesync v0.1.0"
 
   say "One feature only reads right after the answer: a history view lists a note's changes in order, and the order is what the report shows to be wrong. notes-1 files it and holds it behind the ask."
-  mint HISTORY add "Show a note's changes in the order they happened" --cat cli --seq 60 \
+  mint HISTORY add "Show a note's changes in the order they happened" --cat app --seq 60 \
     --body "@$TEXT/history.md" --verify "run cargo test history_reads_in_causal_order"
   mw dep add "$HISTORY" --needs "$ASK"
   mw why "$HISTORY"
@@ -428,14 +451,14 @@ beat1() {
   mw set "$ASK" --handoff "@$TEXT/handoff.md"
 
   say "The two tests wait on the ask, so main stays green."
-  patch 1d-cli-wait-on-ask
+  patch 1d-app-wait-on-ask
   say "The report and its logs are the case's evidence. notes-1 commits them as the user filed them, so the session leaves nothing uncommitted behind it."
   commit "docs(reports): keep the gate-rewrite report and both devices' logs as filed" "" "$REPORTS"
   commit "chore(store): open the gate-rewrite case and ask notesync for causal ordering" "" docs/meshwork
   commit "test(sync): re-enact the reported gate rewrite and pin the causal-order contract" "" tests
   tag story/1-report
-  lint_clean "$CLI"
-  push "$CLI" story/1-report
+  lint_clean "$APP"
+  push "$APP" story/1-report
   pause
 }
 
@@ -443,14 +466,14 @@ beat2() {
   session sync-1 "$SYNC"
   mw prime
   expect "addressed to this repo (1)"
-  expect "$CLI#$ASK"
+  expect "$APP#$ASK"
 
   say "sync-1 reads the ask where it lives, in the app's store."
-  printf '$ (cd ../%s && meshwork show %s)\n' "$CLI" "$ASK"
-  (cd "$WORK/$CLI" && "$MW" show "$ASK")
+  printf '$ (cd ../%s && meshwork show %s)\n' "$APP" "$ASK"
+  (cd "$WORK/$APP" && "$MW" show "$ASK")
 
   mint ANSWER add "Stamp changes with hybrid logical clocks" --cat protocol --seq 5 \
-    --answers "$CLI#$ASK" --body "@$TEXT/answer.md" \
+    --answers "$APP#$ASK" --body "@$TEXT/answer.md" \
     --verify "all(run cargo test change_sorts_after_everything_its_author_saw, run cargo test v1_log_reads_with_counter_zero, run cargo test observed_at_is_local)"
   patch 2a-sync-hlc-tests
   mw start "$ANSWER"
@@ -493,7 +516,7 @@ beat2() {
 }
 
 beat3() {
-  session notes-2 "$CLI"
+  session notes-2 "$APP"
   mw prime
   expect "spec moved under 1 live task"
   expect "doing $CASE"
@@ -517,7 +540,7 @@ beat3() {
   expect "$LABEL"
 
   say "First, take the answer: move to notesync v0.2.0 and stop ignoring the two tests."
-  patch 3a-cli-notesync-v0.2
+  patch 3a-app-notesync-v0.2
   if [ -n "$LOCAL_SYNC" ]; then
     export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.$WORK/$SYNC.insteadOf" \
       GIT_CONFIG_VALUE_0="$GH/$SYNC" CARGO_NET_GIT_FETCH_WITH_CLI=true
@@ -536,12 +559,12 @@ beat3() {
   mw reopen "$LABEL"
   mw comment "$LABEL" "@$TEXT/label-reopen.md"
   mw set "$LABEL" --parent "$CASE"
-  patch 3b-cli-label-test
+  patch 3b-app-label-test
   cargo_test edited_label_never_reads_ahead && die "the label should read ahead on notesync v0.2.0"
   expect "edited in 5 minutes"
   mw start "$LABEL"
   expect_not "already green"
-  patch 3c-cli-label-observed
+  patch 3c-app-label-observed
   commit "fix(list): show edit times from when this device stored the change" "" src tests/notes/label.rs
   mw cover "$LABEL" --repin
   mw_close "$LABEL"
@@ -551,15 +574,15 @@ beat3() {
   mw tree "$CASE"
   commit "chore(store): close the gate-rewrite case" "" docs/meshwork
   tag story/3-resolved
-  lint_clean "$CLI" "$SYNC"
-  push "$CLI" story/3-resolved
+  lint_clean "$APP" "$SYNC"
+  push "$APP" story/3-resolved
   pause
 }
 
 epilogue() {
   banner "Epilogue · the record"
-  cd "$WORK/$CLI"
-  local story="(gid LIKE '$CLI#%' OR gid LIKE '$SYNC#%')"
+  cd "$WORK/$APP"
+  local story="(gid LIKE '$APP#%' OR gid LIKE '$SYNC#%')"
   say "No session. Every status change since the report, across the app and the library. Stamps are to the minute; within one, rows list by task."
   mw portfolio q "SELECT gid, date, to_status, note FROM log WHERE to_status IS NOT NULL AND date >= '$START' AND $story ORDER BY date, gid, ord"
   say "And what the sessions said, including the smoking gun and its retraction:"
@@ -571,13 +594,13 @@ epilogue() {
 record_finish() {
   [ "$MODE" = record ] || return 0
   local ver
-  ver=$("$MW" --version 2>/dev/null | sed 's/^meshwork //' || cat "$WORK/$CLI/.meshwork-version")
+  ver=$("$MW" --version 2>/dev/null | sed 's/^meshwork //' || cat "$WORK/$APP/.meshwork-version")
   cat >"$STORY/recording.md" <<EOF
 # Recording
 
 - Recorded: $RECORDED_AT
 - meshwork: $ver
-- $CLI: story/1-report, story/3-resolved
+- $APP: story/1-report, story/3-resolved
 - $SYNC: v0.2.0, story/2-answer
 EOF
   git -C "$ROOT" add story/recording.md
@@ -588,6 +611,7 @@ EOF
 
 setup
 license
+app_name
 day0
 user_report
 pause

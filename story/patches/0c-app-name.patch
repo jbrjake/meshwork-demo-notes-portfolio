@@ -1,0 +1,41 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 61aeea3..f8c8a03 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -3,7 +3,7 @@
+ version = 4
+ 
+ [[package]]
+-name = "meshwork-demo-notes-cli"
++name = "meshwork-demo-notes-app"
+ version = "0.1.0"
+ dependencies = [
+  "meshwork-demo-notes-sync",
+diff --git a/Cargo.toml b/Cargo.toml
+index 2f6adeb..11fc89f 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,8 +1,8 @@
+ [package]
+-name = "meshwork-demo-notes-cli"
++name = "meshwork-demo-notes-app"
+ version = "0.1.0"
+ edition = "2021"
+-description = "Notes on the command line, synced between devices with notesync."
++description = "A notes app, synced between devices with notesync."
+ license = "MIT"
+ publish = false
+ 
+diff --git a/README.md b/README.md
+index 292deb1..4008f71 100644
+--- a/README.md
++++ b/README.md
+@@ -2,7 +2,7 @@
+ 
+ > **This is a demo repo.** It is one of three that show [meshwork](https://github.com/jbrjake/meshwork) tracking work across projects: this app, the [replication library](https://github.com/jbrjake/meshwork-demo-notes-sync) it syncs through, and the [portfolio](https://github.com/jbrjake/meshwork-demo-notes-portfolio) that registers both. The agent sessions in the history after the `story/0-day0` tag are staged: a script performs them with real meshwork commands, real code changes and real outputs. To replay them, clone the portfolio repo and run `story/replay.sh`; it needs git, cargo and the network.
+ 
+-Notes on the command line, synced between devices. A device is a folder, so a laptop and a phone are two directories, and syncing them trades the changes each one lacks through [notesync](https://github.com/jbrjake/meshwork-demo-notes-sync).
++A notes app, synced between devices. A device is a folder, so a laptop and a phone are two directories, and syncing them trades the changes each one lacks through [notesync](https://github.com/jbrjake/meshwork-demo-notes-sync).
+ 
+ ## Use
+ 

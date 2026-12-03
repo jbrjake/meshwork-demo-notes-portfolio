@@ -9,8 +9,8 @@ name = "meshwork-demo-notes-portfolio"   # this repo: the registry and the story
 remote = "https://github.com/jbrjake/meshwork-demo-notes-portfolio.git"
 
 [[repo]]
-name = "meshwork-demo-notes-cli"         # the notes app
-remote = "https://github.com/jbrjake/meshwork-demo-notes-cli.git"
+name = "meshwork-demo-notes-app"         # the notes app
+remote = "https://github.com/jbrjake/meshwork-demo-notes-app.git"
 
 [[repo]]
 name = "meshwork-demo-notes-sync"        # the replication library the app syncs through
