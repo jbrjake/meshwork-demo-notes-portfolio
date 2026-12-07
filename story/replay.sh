@@ -331,15 +331,17 @@ app_name() {
   git -C "$WORK/$SYNC" apply --index "$STORY/patches/0d-sync-app-link.patch" ||
     die "the link patch does not apply to day 0 in $SYNC"
   git -C "$WORK/$SYNC" commit -q -m "docs(readme): link the notes app at $APP" -m "$TRAILER"
-  # The backlog's category is a task-file change, so it rides its own commit.
+  # Every task day 0 filed under cli, done or open. A category is a task-file
+  # change, so it rides its own commit.
   local title id
   cd "$WORK/$APP"
-  for title in "Export a note as markdown" "Search notes by text"; do
+  for title in "Add new, edit, list and show" "Show when each note was last edited in list" \
+    "Export a note as markdown" "Search notes by text"; do
     id=$(lookup "$title")
     "$MW" set "$id" --cat app >/dev/null
   done
   git add -- docs/meshwork
-  git commit -q -m "chore(store): file the backlog under app" -m "$TRAILER"
+  git commit -q -m "chore(store): file the app's tasks under app" -m "$TRAILER"
 }
 
 # ---- the story ------------------------------------------------------------
