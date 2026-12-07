@@ -448,6 +448,8 @@ beat1() {
   expect "asks out (1)"
   expect "$ASK"
   expect_not "$HISTORY"
+  say "The case cannot close until the library answers. notes-1 releases it before it stops, so the next session finds it open and not held by a session that may still be running."
+  mw reopen "$CASE"
   mw set "$ASK" --handoff "@$TEXT/handoff.md"
 
   say "The two tests wait on the ask, so main stays green."
@@ -519,8 +521,8 @@ beat3() {
   session notes-2 "$APP"
   mw prime
   expect "spec moved under 1 live task"
-  expect "doing $CASE"
-  expect "[claimed: claude (notes-1)]"
+  expect_not "doing $CASE"
+  expect_not "leave unless handed to you"
   expect "asks out (1)"
   expect "· answered-by "
   say "The ask is answered, and notes-1 left a handoff on it."
@@ -539,7 +541,8 @@ beat3() {
   expect "re-open candidates (1)"
   expect "$LABEL"
 
-  say "First, take the answer: move to notesync v0.2.0 and stop ignoring the two tests."
+  say "First, take the answer: move to notesync v0.2.0 and stop ignoring the two tests. That is the case's own fix, so notes-2 takes up the case notes-1 released."
+  mw start "$CASE"
   patch 3a-app-notesync-v0.2
   if [ -n "$LOCAL_SYNC" ]; then
     export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.$WORK/$SYNC.insteadOf" \
